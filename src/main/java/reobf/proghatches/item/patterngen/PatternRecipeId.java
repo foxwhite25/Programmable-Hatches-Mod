@@ -27,9 +27,9 @@ public final class PatternRecipeId {
             .append(FIELD)
             .append(circuit)
             .append(FIELD);
-        append(canonical, inputs);
+        canonical.append(canonicalList(inputs));
         canonical.append(FIELD);
-        append(canonical, outputs);
+        canonical.append(canonicalList(outputs));
         return sha256(canonical.toString(), HEX_LENGTH);
     }
 
@@ -48,10 +48,12 @@ public final class PatternRecipeId {
         }
     }
 
-    private static void append(StringBuilder builder, List<String> values) {
-        if (values == null || values.isEmpty()) return;
+    /** Order-insensitive, unambiguous rendering shared by ids and preview display keys. */
+    static String canonicalList(List<String> values) {
+        if (values == null || values.isEmpty()) return "";
         List<String> sorted = new ArrayList<>(values);
         Collections.sort(sorted);
+        StringBuilder builder = new StringBuilder();
         for (String value : sorted) {
             if (value == null) continue;
             builder.append(value.length())
@@ -59,5 +61,6 @@ public final class PatternRecipeId {
                 .append(value)
                 .append(';');
         }
+        return builder.toString();
     }
 }

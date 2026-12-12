@@ -109,6 +109,18 @@ public final class PatternRecipeEntry {
             outputs);
     }
 
+    /**
+     * Identity of what the preview shows and what the encoder writes: circuit, NC/special label
+     * and visible ingredients. Duration, EU/t and chance-only outputs are not part of it, so
+     * duplicate registrations and recipes that would encode to the same AE2 pattern share a key.
+     */
+    public String displayKey() {
+        List<String> keys = new ArrayList<>(this.inputs.size() + this.outputs.size());
+        for (PatternIngredient input : this.inputs) keys.add("i|" + input.canonicalKey());
+        for (PatternIngredient output : this.outputs) keys.add("o|" + output.canonicalKey());
+        return this.circuit + "\u001f" + this.ncLabel + "\u001f" + PatternRecipeId.canonicalList(keys);
+    }
+
     public static int recipeCircuit(GTRecipe recipe) {
         if (recipe.mInputs == null) return -1;
         for (ItemStack stack : recipe.mInputs) {

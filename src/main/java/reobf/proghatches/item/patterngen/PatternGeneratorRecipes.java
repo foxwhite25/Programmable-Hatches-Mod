@@ -124,6 +124,10 @@ public final class PatternGeneratorRecipes {
                 if (!filters.accepts(entry)) continue;
                 filtered.add(entry);
             }
+            // GT maps can contain duplicate registrations, and recipes that differ only in
+            // duration, EU/t or chance-only outputs still encode to the same AE2 pattern.
+            // Collapse them before conflict grouping so a recipe never conflicts with itself.
+            filtered = dedupePreview(filtered, settings.selectedRecipes);
             if (settings.onlyConflict) filtered = onlyConflicts(filtered);
         }
         return new PatternRecipeCollection(
@@ -146,6 +150,36 @@ public final class PatternGeneratorRecipes {
                 // A malformed addon recipe must not take the whole preview down.
             }
         }
+    }
+
+    /**
+     * Removes rows that display the same circuit, NC/special label and visible ingredients.
+     * The first entry in map order wins unless a later duplicate is already selected, so a
+     * persisted selection is not silently dropped; ids of collapsed duplicates are ignored by
+     * the selected count and selected-only generation, like any other filtered-out id.
+     */
+    static List<PatternRecipeEntry> dedupePreview(List<PatternRecipeEntry> entries, Set<String> preferredIds) {
+        Map<String, Integer> positions = new HashMap<>();
+        List<PatternRecipeEntry> result = new ArrayList<>(entries.size());
+        for (PatternRecipeEntry entry : entries) {
+            String key = entry.displayKey();
+            Integer position = positions.get(key);
+            if (position == null) {
+                positions.put(key, result.size());
+                result.add(entry);
+                continue;
+            }
+            PatternRecipeEntry kept = result.get(position);
+            if (preferredIds != null && preferredIds.contains(entry.id) && !preferredIds.contains(kept.id)) {
+                result.set(position, entry);
+            }
+        }
+        return result;
+    }
+
+    /** Dedupe without a selection preference; used by tests and callers that have no settings. */
+    static List<PatternRecipeEntry> dedupePreview(List<PatternRecipeEntry> entries) {
+        return dedupePreview(entries, Collections.emptySet());
     }
 
     /**

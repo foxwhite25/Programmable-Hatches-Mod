@@ -5,6 +5,7 @@ import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -23,6 +24,7 @@ public final class PatternGeneratorLogicTest {
 
     public static void main(String[] args) throws Exception {
         recipeIdsAreStable();
+        previewDedupeUsesDisplayedContent();
         selectionIsPruned();
         regexSectionsWork();
         settingsRoundTrip();
@@ -61,6 +63,79 @@ public final class PatternGeneratorLogicTest {
                     inputs,
                     Arrays.asList("I|minecraft:iron_plate|0|2|{}"))),
             "output amount changes the id");
+    }
+
+    private static void previewDedupeUsesDisplayedContent() {
+        Item item = new Item();
+        PatternIngredient iron = PatternIngredient.ofItem(new ItemStack(item, 1), 1);
+        PatternIngredient copper = PatternIngredient.ofItem(new ItemStack(item, 1, 1), 1);
+        PatternIngredient output = PatternIngredient.ofItem(new ItemStack(item, 2, 2), 2);
+
+        List<PatternIngredient> inputs = Arrays.asList(iron, copper);
+        List<PatternIngredient> reversedInputs = Arrays.asList(copper, iron);
+        List<PatternIngredient> outputs = Collections.singletonList(output);
+
+        PatternRecipeEntry first = previewEntry("one", -1, "", inputs, outputs);
+        PatternRecipeEntry duplicate = previewEntry("two", -1, "", reversedInputs, outputs);
+        eq(first.displayKey(), duplicate.displayKey(), "input order does not change the display key");
+        List<PatternRecipeEntry> deduped = PatternGeneratorRecipes.dedupePreview(Arrays.asList(first, duplicate));
+        eq(1, deduped.size(), "identical previews collapse");
+        check(deduped.get(0) == first, "the first entry in map order wins");
+
+        List<PatternRecipeEntry> preferred = PatternGeneratorRecipes.dedupePreview(
+            Arrays.asList(first, duplicate),
+            new LinkedHashSet<>(Collections.singletonList("two")));
+        eq(1, preferred.size(), "a selected duplicate still collapses");
+        check(preferred.get(0) == duplicate, "the selected duplicate is kept");
+
+        PatternRecipeEntry circuit = previewEntry("three", 1, "", inputs, outputs);
+        eq(
+            2,
+            PatternGeneratorRecipes.dedupePreview(Arrays.asList(first, circuit))
+                .size(),
+            "the circuit is visible");
+
+        PatternRecipeEntry nc = previewEntry("four", -1, "Mold", inputs, outputs);
+        eq(
+            2,
+            PatternGeneratorRecipes.dedupePreview(Arrays.asList(first, nc))
+                .size(),
+            "NC and special labels are visible");
+
+        PatternRecipeEntry largerInput = previewEntry(
+            "five",
+            -1,
+            "",
+            Arrays.asList(PatternIngredient.ofItem(new ItemStack(item, 2), 2), copper),
+            outputs);
+        eq(
+            2,
+            PatternGeneratorRecipes.dedupePreview(Arrays.asList(first, largerInput))
+                .size(),
+            "amounts are visible");
+    }
+
+    /**
+     * The entry constructor is private and a real recipe needs GT's registry, so build display
+     * entries through reflection with a null backing recipe.
+     */
+    private static PatternRecipeEntry previewEntry(String id, int circuit, String ncLabel,
+        List<PatternIngredient> inputs, List<PatternIngredient> outputs) {
+        try {
+            java.lang.reflect.Constructor<PatternRecipeEntry> constructor = PatternRecipeEntry.class.getDeclaredConstructor(
+                gregtech.api.util.GTRecipe.class,
+                String.class,
+                String.class,
+                String.class,
+                int.class,
+                String.class,
+                List.class,
+                List.class);
+            constructor.setAccessible(true);
+            return constructor.newInstance(null, id, "test.map", "Test Map", circuit, ncLabel, inputs, outputs);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("could not build a test recipe entry", e);
+        }
     }
 
     private static void selectionIsPruned() {
