@@ -97,6 +97,42 @@ public class ItemProgrammingToolkit extends Item implements IItemWithModularUI, 
         return mode == 2;
     }
 
+    public static final int MODE_DISABLED = 0;
+    public static final int MODE_NORMAL = 1;
+    public static final int MODE_EMPTY = 2;
+
+    /**
+     * Server-safe counterpart of {@link #holding()} and {@link #addEmptyProgCiruit()}: returns
+     * the mode of the Programming Toolkit the player carries, or {@link #MODE_DISABLED} when
+     * there is none. Main inventory, baubles and Tinkers Construct armor are scanned, the same
+     * places that keep the client-side mode alive. When several toolkits are carried the
+     * highest mode wins.
+     */
+    public static int carriedMode(EntityPlayer player) {
+        if (player == null) return MODE_DISABLED;
+        int mode = scanMode(player.inventory);
+        try {
+            mode = Math.max(mode, scanMode(BaublesApi.getBaubles(player)));
+        } catch (Throwable ignored) {}
+        try {
+            TPlayerStats stats = TPlayerStats.get(player);
+            if (stats != null) mode = Math.max(mode, scanMode(stats.armor));
+        } catch (Throwable ignored) {}
+        return mode < 0 ? MODE_DISABLED : mode;
+    }
+
+    private static int scanMode(IInventory inventory) {
+        if (inventory == null) return -1;
+        int mode = -1;
+        for (int i = 0; i < inventory.getSizeInventory(); i++) {
+            ItemStack stack = inventory.getStackInSlot(i);
+            if (stack == null || !(stack.getItem() instanceof ItemProgrammingToolkit)) continue;
+            int damage = stack.getItemDamage();
+            if (damage >= 0 && damage < maxModes) mode = Math.max(mode, damage);
+        }
+        return mode;
+    }
+
     public static long lastholdingtick;
     public static int mode;
 

@@ -1059,7 +1059,7 @@ item.pattern_generator.name=Генератор шаблонов
 item.pattern_generator.name.tooltip.0=Читает рецепты из набора рецептов механизма GT
 item.pattern_generator.name.tooltip.1=Перетащите механизм из NEI в слот механизма
 item.pattern_generator.name.tooltip.2=ПКМ открывает интерфейс. В выживании на каждый шаблон расходуется одна заготовка шаблона
-item.pattern_generator.name.tooltip.3=Схемы и нерасходуемые компоненты (NC) кодируются как программирующие схемы
+item.pattern_generator.name.tooltip.3=Схемы и нерасходуемые компоненты (NC) кодируются по режиму набора для программирования в инвентаре
 item.pattern_generator.name.tooltip.4=На вкладке «Назначение» можно подготовить прямое заполнение и убрать побочные продукты
 item.pattern_generator.author=Автор §6foxwhite25§r
 

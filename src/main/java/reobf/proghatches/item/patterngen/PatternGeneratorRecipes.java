@@ -28,12 +28,15 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.util.GTRecipe;
 import gregtech.common.items.ItemIntegratedCircuit;
 import reobf.proghatches.item.ItemProgrammingCircuit;
+import reobf.proghatches.item.ItemProgrammingToolkit;
 
 /**
  * Recipe selection, filtering and AE2 pattern encoding for the pattern generator.
  * <p>
- * Circuits and NC items are encoded as PH's virtual {@link ItemProgrammingCircuit}; the
- * underlying item is supplied by a Programming Circuit Provider and is not consumed.
+ * Circuits and NC items follow the carried Programming Toolkit mode: disabled leaves them out,
+ * normal encodes them as PH's virtual {@link ItemProgrammingCircuit}, and the empty mode adds a
+ * virtual circuit when a recipe has none. The underlying item is supplied by a Programming
+ * Circuit Provider and is not consumed.
  */
 public final class PatternGeneratorRecipes {
 
@@ -477,13 +480,17 @@ public final class PatternGeneratorRecipes {
 
         NBTTagList inputs = new NBTTagList();
         NBTTagList outputs = new NBTTagList();
+        int toolkitMode = ItemProgrammingToolkit.carriedMode(player);
+        boolean hasVirtualInput = false;
 
         if (recipe.mInputs != null) {
             for (ItemStack stack : recipe.mInputs) {
                 if (stack == null || stack.getItem() == null) continue;
                 if (isWildcard(stack)) return null;
                 if (stack.stackSize <= 0 || stack.getItem() instanceof ItemIntegratedCircuit) {
+                    if (toolkitMode == ItemProgrammingToolkit.MODE_DISABLED) continue;
                     appendVirtual(inputs, stack);
+                    hasVirtualInput = true;
                 } else {
                     appendItem(inputs, stack, stack.stackSize);
                 }
@@ -492,12 +499,17 @@ public final class PatternGeneratorRecipes {
         for (ItemStack stack : specialItems(recipe.mSpecialItems)) {
             if (stack == null || stack.getItem() == null) continue;
             if (isWildcard(stack)) return null;
+            if (toolkitMode == ItemProgrammingToolkit.MODE_DISABLED) continue;
             appendVirtual(inputs, stack);
+            hasVirtualInput = true;
         }
         if (recipe.mFluidInputs != null) {
             for (FluidStack fluid : recipe.mFluidInputs) {
                 if (fluid != null && fluid.amount > 0) appendFluid(inputs, fluid, fluid.amount);
             }
+        }
+        if (toolkitMode == ItemProgrammingToolkit.MODE_EMPTY && !hasVirtualInput) {
+            inputs = withLeadingVirtual(inputs);
         }
 
         boolean firstOutputOnly = settings != null && settings.firstOutputOnly;
@@ -539,6 +551,13 @@ public final class PatternGeneratorRecipes {
             return null;
         }
         return pattern;
+    }
+
+    private static NBTTagList withLeadingVirtual(NBTTagList list) {
+        NBTTagList result = new NBTTagList();
+        appendVirtual(result, null);
+        for (int i = 0; i < list.tagCount(); i++) result.appendTag(list.getCompoundTagAt(i));
+        return result;
     }
 
     private static void appendVirtual(NBTTagList list, ItemStack stack) {
