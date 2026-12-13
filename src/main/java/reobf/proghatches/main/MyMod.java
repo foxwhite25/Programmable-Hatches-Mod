@@ -274,6 +274,7 @@ public class MyMod {
     public static Item progcircuit;
     public static Item toolkit;
     public static Item pattern_generator;
+    public static Item pattern_cut_tool;
 
     // static {CraftingCPUCluster.class.getDeclaredFields();}
     @SidedProxy(clientSide = "reobf.proghatches.main.ClientProxy", serverSide = "reobf.proghatches.main.CommonProxy")

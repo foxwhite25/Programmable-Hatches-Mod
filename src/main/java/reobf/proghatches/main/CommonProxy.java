@@ -76,6 +76,7 @@ import reobf.proghatches.item.ItemFixer;
 import reobf.proghatches.item.ItemFixer2;
 import reobf.proghatches.item.ItemMEPlunger;
 import reobf.proghatches.item.ItemProgrammingCircuit;
+import reobf.proghatches.item.ItemPatternCutTool;
 import reobf.proghatches.item.ItemPatternGenerator;
 import reobf.proghatches.item.ItemProgrammingToolkit;
 import reobf.proghatches.item.ItemSmartArm;
@@ -151,6 +152,10 @@ public class CommonProxy {
             MyMod.pattern_generator = new ItemPatternGenerator().setUnlocalizedName("pattern_generator")
                 .setTextureName("proghatches:pattern_generator"),
             "pattern_generator");
+        GameRegistry.registerItem(
+            MyMod.pattern_cut_tool = new ItemPatternCutTool().setUnlocalizedName("pattern_cut_tool")
+                .setTextureName("proghatches:pattern_cut_tool"),
+            "pattern_cut_tool");
         GameRegistry.registerItem(
             MyMod.chance_toolkit = new ItemChanceToolkit().setUnlocalizedName("chance_toolkit")
                 .setTextureName("NOTSET"),

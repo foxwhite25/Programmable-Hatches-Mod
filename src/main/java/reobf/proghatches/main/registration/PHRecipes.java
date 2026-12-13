@@ -2406,6 +2406,17 @@ public class PHRecipes implements Runnable {
                 .duration(20 * SECONDS)
                 .eut(30)
                 .addTo(RecipeMaps.assemblerRecipes);
+
+            GTValues.RA.stdBuilder()
+                .itemInputs(
+                    new ItemStack(MyMod.toolkit, 1, OreDictionary.WILDCARD_VALUE),
+                    new ItemStack(Items.shears),
+                    Materials.Steel.getPlates(2),
+                    GTUtility.getIntegratedCircuit(9))
+                .itemOutputs(new ItemStack(MyMod.pattern_cut_tool))
+                .duration(10 * SECONDS)
+                .eut(30)
+                .addTo(RecipeMaps.assemblerRecipes);
     }
 
 }
