@@ -365,10 +365,14 @@ public final class PatternGeneratorRecipes {
 
         static FilterSet compile(PatternGeneratorSettings settings,
             List<PatternRecipeCollection.FilterProblem> problems) {
-            PatternFilterRules.Compiled inputInclude = PatternFilterRules.compile(settings.inputInclude);
-            PatternFilterRules.Compiled inputExclude = PatternFilterRules.compile(settings.inputExclude);
-            PatternFilterRules.Compiled outputInclude = PatternFilterRules.compile(settings.outputInclude);
-            PatternFilterRules.Compiled outputExclude = PatternFilterRules.compile(settings.outputExclude);
+            PatternFilterRules.Compiled inputInclude = PatternFilterRules
+                .compile(settings.inputInclude, settings.inputIncludeLogic);
+            PatternFilterRules.Compiled inputExclude = PatternFilterRules
+                .compile(settings.inputExclude, settings.inputExcludeLogic);
+            PatternFilterRules.Compiled outputInclude = PatternFilterRules
+                .compile(settings.outputInclude, settings.outputIncludeLogic);
+            PatternFilterRules.Compiled outputExclude = PatternFilterRules
+                .compile(settings.outputExclude, settings.outputExcludeLogic);
             addProblem(problems, PatternRecipeCollection.FilterSection.INPUT_INCLUDE, inputInclude);
             addProblem(problems, PatternRecipeCollection.FilterSection.INPUT_EXCLUDE, inputExclude);
             addProblem(problems, PatternRecipeCollection.FilterSection.OUTPUT_INCLUDE, outputInclude);
@@ -399,10 +403,11 @@ public final class PatternGeneratorRecipes {
         private static boolean matches(PatternFilterRules.Compiled rules, List<PatternIngredient> ingredients,
             boolean oreDict) {
             if (rules.isEmpty()) return false;
+            List<String> candidates = new ArrayList<>();
             for (PatternIngredient ingredient : ingredients) {
-                if (rules.matchesAny(ingredient.candidates(oreDict))) return true;
+                candidates.addAll(ingredient.candidates(oreDict));
             }
-            return false;
+            return rules.matches(candidates);
         }
     }
 

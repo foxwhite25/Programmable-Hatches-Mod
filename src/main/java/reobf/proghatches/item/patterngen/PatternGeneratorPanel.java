@@ -1039,6 +1039,8 @@ public final class PatternGeneratorPanel {
             value -> this.config.inputInclude = value,
             () -> this.config.inputIncludeMode,
             mode -> this.config.inputIncludeMode = mode,
+            () -> this.config.inputIncludeLogic,
+            logic -> this.config.inputIncludeLogic = logic,
             4,
             2);
         FilterSection inputExclude = addSection(
@@ -1049,6 +1051,8 @@ public final class PatternGeneratorPanel {
             value -> this.config.inputExclude = value,
             () -> this.config.inputExcludeMode,
             mode -> this.config.inputExcludeMode = mode,
+            () -> this.config.inputExcludeLogic,
+            logic -> this.config.inputExcludeLogic = logic,
             4,
             80);
         FilterSection outputInclude = addSection(
@@ -1059,6 +1063,8 @@ public final class PatternGeneratorPanel {
             value -> this.config.outputInclude = value,
             () -> this.config.outputIncludeMode,
             mode -> this.config.outputIncludeMode = mode,
+            () -> this.config.outputIncludeLogic,
+            logic -> this.config.outputIncludeLogic = logic,
             172,
             2);
         FilterSection outputExclude = addSection(
@@ -1069,6 +1075,8 @@ public final class PatternGeneratorPanel {
             value -> this.config.outputExclude = value,
             () -> this.config.outputExcludeMode,
             mode -> this.config.outputExcludeMode = mode,
+            () -> this.config.outputExcludeLogic,
+            logic -> this.config.outputExcludeLogic = logic,
             172,
             80);
 
@@ -1110,26 +1118,45 @@ public final class PatternGeneratorPanel {
         buildVoltagePicker(page);
     }
 
-    private FilterSection addSection(ParentWidget<?> page, String id, String labelKey, java.util.function.Supplier<String> textGetter,
-        java.util.function.Consumer<String> textSetter, java.util.function.Supplier<FilterMode> modeGetter,
-        java.util.function.Consumer<FilterMode> modeSetter, int x, int y) {
+    private FilterSection addSection(ParentWidget<?> page, String id, String labelKey,
+        java.util.function.Supplier<String> textGetter, java.util.function.Consumer<String> textSetter,
+        java.util.function.Supplier<FilterMode> modeGetter,
+        java.util.function.Consumer<FilterMode> modeSetter,
+        java.util.function.Supplier<PatternFilterRules.FilterLogic> logicGetter,
+        java.util.function.Consumer<PatternFilterRules.FilterLogic> logicSetter, int x, int y) {
         FilterSection section = new FilterSection(
             id,
             labelKey,
             textGetter,
             textSetter,
             modeGetter,
-            modeSetter);
+            modeSetter,
+            logicGetter,
+            logicSetter);
         this.sync.syncValue("pattern_generator_filter_" + id + "_text", section.textValue);
         this.sync.syncValue("pattern_generator_filter_" + id + "_mode", section.modeValue);
+        this.sync.syncValue("pattern_generator_filter_" + id + "_logic", section.logicValue);
 
         page.child(
             IKey.lang(labelKey)
                 .asWidget()
-                .pos(x, y));
+                .pos(x, y + 1)
+                .scale(0.8f));
         page.child(
-            new ButtonWidget<>().size(50, 14)
-                .pos(x + 82, y - 1)
+            new ButtonWidget<>().size(22, 14)
+                .pos(x + 66, y - 1)
+                .background(GTGuiTextures.BUTTON_STANDARD)
+                .overlay(IKey.dynamic(section::logicLabel))
+                .onMousePressed(mouseButton -> {
+                    if (this.sync.isClient()) {
+                        section.logicValue.setBoolValue(!section.logicValue.getBoolValue(), true, true);
+                    }
+                    return true;
+                })
+                .tooltip(t -> t.addLine(IKey.lang("proghatches.pattern_generator.filter.logic.tooltip"))));
+        page.child(
+            new ButtonWidget<>().size(44, 14)
+                .pos(x + 89, y - 1)
                 .background(GTGuiTextures.BUTTON_STANDARD)
                 .overlay(IKey.dynamic(section::modeLabel))
                 .onMousePressed(mouseButton -> {
@@ -1743,6 +1770,10 @@ public final class PatternGeneratorPanel {
         current.inputExcludeMode = PatternGeneratorSettings.FilterMode.NAME;
         current.outputIncludeMode = PatternGeneratorSettings.FilterMode.NAME;
         current.outputExcludeMode = PatternGeneratorSettings.FilterMode.NAME;
+        current.inputIncludeLogic = PatternFilterRules.FilterLogic.AND;
+        current.inputExcludeLogic = PatternFilterRules.FilterLogic.AND;
+        current.outputIncludeLogic = PatternFilterRules.FilterLogic.OR;
+        current.outputExcludeLogic = PatternFilterRules.FilterLogic.OR;
         current.onlyConflict = false;
         current.firstOutputOnly = false;
         current.minVoltage = -1;
@@ -2377,18 +2408,23 @@ public final class PatternGeneratorPanel {
         private final String labelKey;
         private final java.util.function.Supplier<String> textGetter;
         private final java.util.function.Supplier<FilterMode> modeGetter;
+        private final java.util.function.Supplier<PatternFilterRules.FilterLogic> logicGetter;
         private final StringSyncValue textValue;
         private final BooleanSyncValue modeValue;
+        private final BooleanSyncValue logicValue;
         private PatternFilterRules.Compiled compiled;
         private SyncedTextEditor field;
 
         private FilterSection(String id, String labelKey, java.util.function.Supplier<String> textGetter,
             java.util.function.Consumer<String> textSetter, java.util.function.Supplier<FilterMode> modeGetter,
-            java.util.function.Consumer<FilterMode> modeSetter) {
+            java.util.function.Consumer<FilterMode> modeSetter,
+            java.util.function.Supplier<PatternFilterRules.FilterLogic> logicGetter,
+            java.util.function.Consumer<PatternFilterRules.FilterLogic> logicSetter) {
             this.id = id;
             this.labelKey = labelKey;
             this.textGetter = textGetter;
             this.modeGetter = modeGetter;
+            this.logicGetter = logicGetter;
             this.compiled = PatternFilterRules.compile(textGetter.get());
             this.textValue = new StringSyncValue(textGetter, value -> {
                 String safe = value == null ? "" : value;
@@ -2404,6 +2440,16 @@ public final class PatternGeneratorPanel {
                 () -> modeGetter.get() == FilterMode.OREDICT,
                 value -> {
                     modeSetter.accept(value ? FilterMode.OREDICT : FilterMode.NAME);
+                    if (!PatternGeneratorPanel.this.sync.isClient()) {
+                        PatternGeneratorPanel.this.persist.run();
+                        markRecompute();
+                    }
+                }).allowC2S();
+            this.logicValue = new BooleanSyncValue(
+                () -> logicGetter.get() == PatternFilterRules.FilterLogic.AND,
+                value -> {
+                    logicSetter
+                        .accept(value ? PatternFilterRules.FilterLogic.AND : PatternFilterRules.FilterLogic.OR);
                     if (!PatternGeneratorPanel.this.sync.isClient()) {
                         PatternGeneratorPanel.this.persist.run();
                         markRecompute();
@@ -2430,11 +2476,17 @@ public final class PatternGeneratorPanel {
                 : fmt("proghatches.pattern_generator.filter.mode.name");
         }
 
+        private String logicLabel() {
+            return this.logicValue.getBoolValue() ? fmt("proghatches.pattern_generator.filter.logic.and")
+                : fmt("proghatches.pattern_generator.filter.logic.or");
+        }
+
         private void syncFromConfig() {
             String text = this.textGetter.get();
             this.compiled = PatternFilterRules.compile(text);
             this.textValue.setStringValue(text == null ? "" : text, true, true);
             this.modeValue.setBoolValue(this.modeGetter.get() == FilterMode.OREDICT, true, true);
+            this.logicValue.setBoolValue(this.logicGetter.get() == PatternFilterRules.FilterLogic.AND, true, true);
             if (this.field != null) this.field.pull();
         }
 

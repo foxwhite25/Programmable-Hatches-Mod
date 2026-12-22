@@ -159,7 +159,54 @@ public final class PatternGeneratorLogicTest {
 
         PatternFilterRules.Compiled multiline = PatternFilterRules.compile("iron\n\n copper \n");
         eq(2, multiline.ruleCount(), "blank lines ignored");
-        check(multiline.matchesAny(Arrays.asList("Copper Ingot")), "lines are ORed");
+        check(multiline.matchesAny(Arrays.asList("Copper Ingot")), "lines are ORed by default");
+
+        PatternFilterRules.Compiled and = PatternFilterRules
+            .compile("lubricant\nwafer", PatternFilterRules.FilterLogic.AND);
+        check(and.matches(Arrays.asList("Lubricant", "Wafer")), "AND requires every rule to match an ingredient");
+        check(!and.matches(Arrays.asList("Lubricant", "Iron Ingot")), "AND rejects a recipe missing one rule");
+        check(and.matchesAny(Arrays.asList("Lubricant", "Iron Ingot")), "OR accepts a recipe matching one rule");
+        check(
+            PatternFilterRules.compile("iron\ningot", PatternFilterRules.FilterLogic.AND)
+                .matches(Arrays.asList("Iron Ingot")),
+            "one ingredient may satisfy several rules");
+        check(!and.matchesAll(Collections.emptyList()), "AND needs at least one candidate");
+        check(
+            PatternFilterRules.accepts(
+                PatternFilterRules.compile("lubricant\nwafer", PatternFilterRules.FilterLogic.AND),
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile(""),
+                Arrays.asList("Lubricant", "Wafer"),
+                Arrays.asList("Iron Plate")),
+            "AND input include accepts a recipe with both inputs");
+        check(
+            !PatternFilterRules.accepts(
+                PatternFilterRules.compile("lubricant\nwafer", PatternFilterRules.FilterLogic.AND),
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile(""),
+                Arrays.asList("Lubricant", "Iron Ingot"),
+                Arrays.asList("Iron Plate")),
+            "AND input include rejects a partial match");
+        check(
+            !PatternFilterRules.accepts(
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile("lubricant\nwafer", PatternFilterRules.FilterLogic.AND),
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile(""),
+                Arrays.asList("Lubricant", "Wafer"),
+                Arrays.asList("Iron Plate")),
+            "AND input exclude rejects a recipe with every excluded input");
+        check(
+            PatternFilterRules.accepts(
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile("lubricant\nwafer", PatternFilterRules.FilterLogic.AND),
+                PatternFilterRules.compile(""),
+                PatternFilterRules.compile(""),
+                Arrays.asList("Lubricant", "Iron Ingot"),
+                Arrays.asList("Iron Plate")),
+            "AND input exclude keeps a partial match");
 
         PatternFilterRules.Compiled invalid = PatternFilterRules.compile("iron\n[unclosed");
         check(invalid.hasInvalid(), "invalid regex detected");
@@ -236,6 +283,10 @@ public final class PatternGeneratorLogicTest {
         settings.inputExcludeMode = PatternGeneratorSettings.FilterMode.NAME;
         settings.outputIncludeMode = PatternGeneratorSettings.FilterMode.NAME;
         settings.outputExcludeMode = PatternGeneratorSettings.FilterMode.OREDICT;
+        settings.inputIncludeLogic = PatternFilterRules.FilterLogic.OR;
+        settings.inputExcludeLogic = PatternFilterRules.FilterLogic.AND;
+        settings.outputIncludeLogic = PatternFilterRules.FilterLogic.AND;
+        settings.outputExcludeLogic = PatternFilterRules.FilterLogic.OR;
         settings.onlyConflict = true;
         settings.firstOutputOnly = true;
         settings.minVoltage = 32;
@@ -259,6 +310,10 @@ public final class PatternGeneratorLogicTest {
         eq(PatternGeneratorSettings.FilterMode.NAME, loaded.inputExcludeMode, "input exclude mode");
         eq(PatternGeneratorSettings.FilterMode.NAME, loaded.outputIncludeMode, "output include mode");
         eq(PatternGeneratorSettings.FilterMode.OREDICT, loaded.outputExcludeMode, "output exclude mode");
+        eq(PatternFilterRules.FilterLogic.OR, loaded.inputIncludeLogic, "input include logic");
+        eq(PatternFilterRules.FilterLogic.AND, loaded.inputExcludeLogic, "input exclude logic");
+        eq(PatternFilterRules.FilterLogic.AND, loaded.outputIncludeLogic, "output include logic");
+        eq(PatternFilterRules.FilterLogic.OR, loaded.outputExcludeLogic, "output exclude logic");
         check(loaded.onlyConflict, "only-conflict round-trip");
         check(loaded.firstOutputOnly, "first-output-only round-trip");
         eq(32, loaded.minVoltage, "minimum voltage round-trip");
@@ -275,6 +330,17 @@ public final class PatternGeneratorLogicTest {
         eq(Arrays.asList("abc123", "def456"), loaded.selectedRecipeList(), "selected recipes round-trip");
         check(loaded.machine == null, "no machine tag");
         eq(PatternGeneratorSettings.CURRENT_SCHEMA, settings.toTag().getInteger("schema"), "schema round-trip");
+
+        NBTTagCompound legacy = settings.toTag();
+        legacy.removeTag("inputIncludeLogic");
+        legacy.removeTag("inputExcludeLogic");
+        legacy.removeTag("outputIncludeLogic");
+        legacy.removeTag("outputExcludeLogic");
+        PatternGeneratorSettings legacyLoaded = PatternGeneratorSettings.fromTag(legacy);
+        eq(PatternFilterRules.FilterLogic.AND, legacyLoaded.inputIncludeLogic, "legacy input include defaults to AND");
+        eq(PatternFilterRules.FilterLogic.AND, legacyLoaded.inputExcludeLogic, "legacy input exclude defaults to AND");
+        eq(PatternFilterRules.FilterLogic.OR, legacyLoaded.outputIncludeLogic, "legacy output include defaults to OR");
+        eq(PatternFilterRules.FilterLogic.OR, legacyLoaded.outputExcludeLogic, "legacy output exclude defaults to OR");
     }
 
     private static void encoderOutputSelection() {
@@ -368,6 +434,8 @@ public final class PatternGeneratorLogicTest {
             settings.inputInclude = "iron";
             settings.outputExclude = "dust";
             settings.inputIncludeMode = PatternGeneratorSettings.FilterMode.OREDICT;
+            settings.inputExcludeLogic = PatternFilterRules.FilterLogic.OR;
+            settings.outputIncludeLogic = PatternFilterRules.FilterLogic.AND;
             settings.onlyConflict = true;
             settings.firstOutputOnly = true;
             settings.minVoltage = 32;
@@ -387,6 +455,11 @@ public final class PatternGeneratorLogicTest {
             eq(4, loaded.settings.circuit, "preset circuit");
             eq("iron", loaded.settings.inputInclude, "preset filter");
             eq(PatternGeneratorSettings.FilterMode.OREDICT, loaded.settings.inputIncludeMode, "preset mode");
+            eq(PatternFilterRules.FilterLogic.OR, loaded.settings.inputExcludeLogic, "preset input exclude logic");
+            eq(
+                PatternFilterRules.FilterLogic.AND,
+                loaded.settings.outputIncludeLogic,
+                "preset output include logic");
             check(loaded.settings.onlyConflict, "preset only-conflict");
             check(loaded.settings.firstOutputOnly, "preset first-output-only");
             eq(32, loaded.settings.minVoltage, "preset minimum voltage");

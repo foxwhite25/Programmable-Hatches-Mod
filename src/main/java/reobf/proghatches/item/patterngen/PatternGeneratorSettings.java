@@ -65,6 +65,10 @@ public final class PatternGeneratorSettings {
     public FilterMode inputExcludeMode = FilterMode.NAME;
     public FilterMode outputIncludeMode = FilterMode.NAME;
     public FilterMode outputExcludeMode = FilterMode.NAME;
+    public PatternFilterRules.FilterLogic inputIncludeLogic = PatternFilterRules.FilterLogic.AND;
+    public PatternFilterRules.FilterLogic inputExcludeLogic = PatternFilterRules.FilterLogic.AND;
+    public PatternFilterRules.FilterLogic outputIncludeLogic = PatternFilterRules.FilterLogic.OR;
+    public PatternFilterRules.FilterLogic outputExcludeLogic = PatternFilterRules.FilterLogic.OR;
     public boolean onlyConflict;
     public boolean firstOutputOnly;
     public int minVoltage = -1;
@@ -159,6 +163,10 @@ public final class PatternGeneratorSettings {
         this.inputExcludeMode = source.inputExcludeMode;
         this.outputIncludeMode = source.outputIncludeMode;
         this.outputExcludeMode = source.outputExcludeMode;
+        this.inputIncludeLogic = source.inputIncludeLogic;
+        this.inputExcludeLogic = source.inputExcludeLogic;
+        this.outputIncludeLogic = source.outputIncludeLogic;
+        this.outputExcludeLogic = source.outputExcludeLogic;
         this.onlyConflict = source.onlyConflict;
         this.firstOutputOnly = source.firstOutputOnly;
         this.minVoltage = source.minVoltage;
@@ -183,6 +191,18 @@ public final class PatternGeneratorSettings {
         settings.inputExcludeMode = FilterMode.fromTag(tag.getString("inputExcludeMode"));
         settings.outputIncludeMode = FilterMode.fromTag(tag.getString("outputIncludeMode"));
         settings.outputExcludeMode = FilterMode.fromTag(tag.getString("outputExcludeMode"));
+        settings.inputIncludeLogic = PatternFilterRules.FilterLogic.fromTag(
+            tag.getString("inputIncludeLogic"),
+            PatternFilterRules.FilterLogic.AND);
+        settings.inputExcludeLogic = PatternFilterRules.FilterLogic.fromTag(
+            tag.getString("inputExcludeLogic"),
+            PatternFilterRules.FilterLogic.AND);
+        settings.outputIncludeLogic = PatternFilterRules.FilterLogic.fromTag(
+            tag.getString("outputIncludeLogic"),
+            PatternFilterRules.FilterLogic.OR);
+        settings.outputExcludeLogic = PatternFilterRules.FilterLogic.fromTag(
+            tag.getString("outputExcludeLogic"),
+            PatternFilterRules.FilterLogic.OR);
         settings.onlyConflict = tag.getBoolean("onlyConflict");
         if (tag.hasKey("minVoltage")) settings.minVoltage = clampVoltage(tag.getInteger("minVoltage"));
         if (tag.hasKey("maxVoltage")) settings.maxVoltage = clampVoltage(tag.getInteger("maxVoltage"));
@@ -209,6 +229,10 @@ public final class PatternGeneratorSettings {
         tag.setString("inputExcludeMode", this.inputExcludeMode.tag());
         tag.setString("outputIncludeMode", this.outputIncludeMode.tag());
         tag.setString("outputExcludeMode", this.outputExcludeMode.tag());
+        tag.setString("inputIncludeLogic", this.inputIncludeLogic.tag());
+        tag.setString("inputExcludeLogic", this.inputExcludeLogic.tag());
+        tag.setString("outputIncludeLogic", this.outputIncludeLogic.tag());
+        tag.setString("outputExcludeLogic", this.outputExcludeLogic.tag());
         tag.setBoolean("onlyConflict", this.onlyConflict);
         tag.setBoolean("firstOutputOnly", this.firstOutputOnly);
         tag.setInteger("minVoltage", clampVoltage(this.minVoltage));
