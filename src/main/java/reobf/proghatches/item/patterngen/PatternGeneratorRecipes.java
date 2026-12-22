@@ -547,6 +547,7 @@ public final class PatternGeneratorRecipes {
         if (author.isEmpty() && player != null) author = player.getCommandSenderName();
         if (!author.isEmpty()) tag.setString("author", author);
         tag.setLong("encodedAt", System.currentTimeMillis());
+        PatternGeneratorGtnr.appendMetadata(tag, entry);
         pattern.setTagCompound(tag);
 
         // Parse it once before handing it out; an invalid pattern is worse than no pattern.
